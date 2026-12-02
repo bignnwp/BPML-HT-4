@@ -5,6 +5,7 @@ import pandas as pd
 from src.data import load_credit_g, split_data, TARGET
 from src.model import train_model, evaluate
 from src.monitoring import run_drift_report, make_drift_scenario, class_share
+from src.fairness import calculate_fairness
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
@@ -47,6 +48,16 @@ def main():
     (REPORTS / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+    y_pred = model.predict(X_test).ravel()
+
+    fairness_results = calculate_fairness(
+        X_test,
+        y_test,
+        y_pred,
+        reports_dir=REPORTS
+    )
+    
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print(f"\nHTML reports saved to: {REPORTS}")
 
