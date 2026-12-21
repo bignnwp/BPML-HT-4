@@ -19,31 +19,43 @@
 - Python
 - CatBoost
 - Pandas
+- NumPy
 - Scikit-learn
 - Evidently
 - Prometheus
 - prometheus-client
 - Docker
+- Pytest
 
 ## Структура проекта
 
 ```text
 BPML-HT-4/
 ├── src/
-│   ├── run_experiment.py
+│   ├── __init__.py
+│   ├── data.py
+│   ├── model.py
+│   ├── monitoring.py
 │   ├── fairness.py
-│   └── metrics_server.py
+│   ├── metrics_server.py
+│   ├── run_experiment.py
+│   └── prometheus.yml
+├── tests/
+│   └── test_drift.py
 ├── reports/
 │   ├── baseline_report.html
 │   ├── drift_report.html
 │   └── summary.json
+├── .gitignore
 ├── prometheus.yml
 ├── alerting_rules.yml
 ├── requirements.txt
 └── README.md
 ```
 
-## Запуск эксперимента
+Для запуска Prometheus через Docker используется конфигурация `prometheus.yml` из корня проекта.
+
+## Установка и запуск
 
 Создать виртуальное окружение и установить зависимости:
 
@@ -61,6 +73,20 @@ python src/run_experiment.py
 
 После выполнения эксперимента отчёты и сводные метрики сохраняются в директории `reports/`.
 
+## Тестирование
+
+Запустить тесты:
+
+```powershell
+python -m pytest -q
+```
+
+Проверить синтаксис Python-файлов:
+
+```powershell
+python -m compileall src tests
+```
+
 ## Мониторинг качества модели
 
 Для оценки модели рассчитываются:
@@ -68,7 +94,7 @@ python src/run_experiment.py
 - F1-score;
 - ROC-AUC.
 
-В эксперименте используется CatBoostClassifier.
+В эксперименте используется `CatBoostClassifier`.
 
 ## Имитация Data Drift
 
@@ -92,7 +118,7 @@ python src/run_experiment.py
 - FPR;
 - Selection Rate.
 
-Группы определяются по полю `personal_status`, которое используется как приближение для разделения по полу. Это ограничение необходимо учитывать при интерпретации результатов.
+Группы определяются по полю `personal_status`, которое используется как приближение для разделения по полу. Это ограничение необходимо учитывать при интерпретации результатов: полученные различия сами по себе не доказывают наличие дискриминации.
 
 ## Prometheus Exporter
 
@@ -108,7 +134,7 @@ reports/summary.json
 python src/metrics_server.py
 ```
 
-Метрики доступны по адресу:
+Экспортёр запускается в отдельном терминале и предоставляет метрики по адресу:
 
 http://localhost:8000/metrics
 
@@ -136,7 +162,7 @@ scrape_configs:
       - targets: ["host.docker.internal:8000"]
 ```
 
-Запуск контейнера:
+Запуск контейнера из корня проекта:
 
 ```powershell
 docker run -d --name prometheus-ht4 -p 9091:9090 `
@@ -188,7 +214,8 @@ model_f1_score < 0.75
 - расчёт fairness-метрик;
 - доступность метрик через Prometheus Exporter;
 - успешный сбор метрик Prometheus;
-- корректная работа alert rule.
+- корректная работа alert rule;
+- успешное выполнение тестов.
 
 ## Вывод
 
