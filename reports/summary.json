@@ -1,0 +1,26 @@
+{
+  "dataset": "OpenML credit-g",
+  "model": "CatBoostClassifier",
+  "n_rows": 1000,
+  "n_features": 20,
+  "age_shift_years": 5,
+  "reference_class_share": {
+    "good": 0.7,
+    "bad": 0.3
+  },
+  "current_class_share": {
+    "good": 0.8,
+    "bad": 0.2
+  },
+  "target_distribution_changed": true,
+  "holdout_metrics": {
+    "accuracy": 0.7533333333333333,
+    "f1": 0.8333333333333334,
+    "roc_auc": 0.7820634920634921
+  },
+  "reports": [
+    "baseline_report.html",
+    "drift_report.html"
+  ],
+  "note": "See Evidently HTML report for per-column drift tests and aggregate drift decision."
+}
