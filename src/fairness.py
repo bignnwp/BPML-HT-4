@@ -19,8 +19,10 @@ def calculate_fairness(X_test, y_test, y_pred):
         index=X_test.index
     )
 
-    groups[status.str.contains("female")] = "female"
-    groups[status.str.contains("male")] = "male"
+
+    groups[status.str.startswith("female")] = "female"
+    groups[status.str.startswith("male")] = "male"
+
 
     result = []
 

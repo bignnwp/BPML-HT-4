@@ -54,8 +54,7 @@ def main():
     fairness_results = calculate_fairness(
         X_test,
         y_test,
-        y_pred,
-        reports_dir=REPORTS
+        y_pred
     )
     
     print(json.dumps(summary, indent=2, ensure_ascii=False))
