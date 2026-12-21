@@ -1,77 +1,197 @@
-# CatBoost + Evidently: мониторинг data drift
+# Мониторинг ML-модели
 
-Учебный проект: бинарная классификация кредитного риска на `credit-g` (OpenML),
-обучение CatBoost, сравнение reference/current и проверка обнаружения сдвига данных.
+## Описание проекта
 
-## Что реализовано
-- загрузка табличного `credit-g` из OpenML;
-- предобработка категориальных признаков и обучение CatBoost;
-- базовый и drift-сценарии: `age + 5 лет`, а также изменение доли классов;
-- отчёты Evidently в HTML;
-- сводка метрик и результат проверки в JSON;
-- простые тесты сценариев.
+Проект демонстрирует мониторинг модели машинного обучения на примере датасета **OpenML Credit-G**.
 
-> Важно: обнаружение data drift — статистический сигнал о различии распределений,
-> а не доказательство падения качества модели. Для оценки качества нужны истинные
-> метки за новый период. В этом учебном эксперименте метки доступны, поэтому
-> дополнительно рассчитываются F1 и ROC-AUC.
+В рамках работы выполнены:
+- загрузка и подготовка данных;
+- обучение модели CatBoost;
+- оценка качества модели;
+- имитация data drift;
+- построение отчётов с помощью Evidently;
+- анализ fairness по группам;
+- экспорт метрик в Prometheus;
+- настройка и проверка alert rules.
 
-## Быстрый старт
+## Используемые технологии
 
-```bash
-python -m venv .venv
-# Linux/macOS:
-source .venv/bin/activate
-# Windows:
-# .venv\\Scripts\\activate
+- Python
+- CatBoost
+- Pandas
+- Scikit-learn
+- Evidently
+- Prometheus
+- prometheus-client
+- Docker
 
-pip install -r requirements.txt
-python -m src.run_experiment
-```
-
-Результаты появятся в `reports/`:
-- `baseline_report.html` — сравнение двух выборок без искусственного сдвига;
-- `drift_report.html` — отчёт по данным после внесения drift;
-- `summary.json` — метрики модели и обнаружения.
-
-## Воспроизводимость
-
-Случайные состояния зафиксированы. Для повторного запуска загрузка OpenML
-требует интернет-доступа при первом обращении; затем датасет может браться из
-кэша scikit-learn.
-
-## Структура
+## Структура проекта
 
 ```text
-.
-├── README.md
-├── requirements.txt
+BPML-HT-4/
 ├── src/
-│   ├── data.py
-│   ├── model.py
-│   ├── monitoring.py
-│   └── run_experiment.py
-├── tests/
-│   └── test_drift.py
-└── reports/                 # создаётся после запуска
+│   ├── run_experiment.py
+│   ├── fairness.py
+│   └── metrics_server.py
+├── reports/
+│   ├── baseline_report.html
+│   ├── drift_report.html
+│   └── summary.json
+├── prometheus.yml
+├── alerting_rules.yml
+├── requirements.txt
+└── README.md
 ```
 
-## Логика эксперимента
+## Запуск эксперимента
 
-1. Разбить данные на train/test со стратификацией.
-2. Обучить CatBoostClassifier на train.
-3. Сформировать reference/current из holdout-данных.
-4. Запустить Evidently на исходных данных (контрольный сценарий).
-5. В копии current увеличить `age` на 5 лет.
-6. Дополнительно изменить пропорцию классов в current, чтобы проверить
-   мониторинг целевой переменной.
-7. Сохранить HTML-отчёты и вычислить F1/ROC-AUC.
+Создать виртуальное окружение и установить зависимости:
 
-## Интерпретация
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-- `drift_detected` — результат агрегированного решения Evidently по признакам.
-- `target_distribution_changed` — отдельная проверка доли целевых классов.
-- `f1` и `roc_auc` — качество CatBoost на текущей выборке с доступными метками.
+Запустить эксперимент:
 
-Не следует трактовать изменение распределения `target` как обычный feature drift:
-это отдельный сигнал о сдвиге базовой частоты классов (prior/label shift).
+```powershell
+python src/run_experiment.py
+```
+
+После выполнения эксперимента отчёты и сводные метрики сохраняются в директории `reports/`.
+
+## Мониторинг качества модели
+
+Для оценки модели рассчитываются:
+- Accuracy;
+- F1-score;
+- ROC-AUC.
+
+В эксперименте используется CatBoostClassifier.
+
+## Имитация Data Drift
+
+Для демонстрации изменений данных выполняется:
+- сдвиг возраста на 5 лет;
+- изменение распределения целевого класса.
+
+Сравнение исходных и изменённых данных выполняется с помощью Evidently.
+
+Формируются отчёты:
+- `baseline_report.html`;
+- `drift_report.html`.
+
+## Fairness-анализ
+
+Выполняется сравнение метрик качества модели для групп `female` и `male`.
+
+Рассчитываются:
+- F1;
+- TPR;
+- FPR;
+- Selection Rate.
+
+Группы определяются по полю `personal_status`, которое используется как приближение для разделения по полу. Это ограничение необходимо учитывать при интерпретации результатов.
+
+## Prometheus Exporter
+
+Экспортёр читает фактические метрики эксперимента из файла:
+
+```text
+reports/summary.json
+```
+
+Запуск экспортёра:
+
+```powershell
+python src/metrics_server.py
+```
+
+Метрики доступны по адресу:
+
+http://localhost:8000/metrics
+
+Экспортируются:
+- `model_f1_score`;
+- `model_accuracy`;
+- `model_roc_auc`.
+
+## Prometheus
+
+Для запуска Prometheus используется Docker.
+
+В конфигурации `prometheus.yml` настроен сбор метрик с экспортёра:
+
+```yaml
+global:
+  scrape_interval: 5s
+
+rule_files:
+  - "alerting_rules.yml"
+
+scrape_configs:
+  - job_name: "bpml_ht4"
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+```
+
+Запуск контейнера:
+
+```powershell
+docker run -d --name prometheus-ht4 -p 9091:9090 `
+  -v "${PWD}/prometheus.yml:/etc/prometheus/prometheus.yml" `
+  -v "${PWD}/alerting_rules.yml:/etc/prometheus/alerting_rules.yml" `
+  prom/prometheus
+```
+
+Интерфейс Prometheus:
+
+http://localhost:9091
+
+Статус целей мониторинга:
+
+http://localhost:9091/targets
+
+## Alerting
+
+Настроено правило `ModelF1TooLow`.
+
+Условие:
+
+```promql
+model_f1_score < 0.75
+```
+
+Параметры:
+- порог F1: 0.75;
+- период подтверждения: 1 минута;
+- severity: warning.
+
+Работа правила проверена экспериментально:
+1. При временном пороге `0.90` правило перешло в `PENDING`.
+2. После выдержки 1 минуты перешло в `FIRING`.
+3. После возврата порога `0.75` состояние стало `OK`.
+
+## Результаты эксперимента
+
+По результатам выполненного запуска:
+
+| Метрика | Значение |
+|---|---:|
+| Accuracy | 0.7533 |
+| F1-score | 0.8333 |
+| ROC-AUC | 0.7821 |
+
+Дополнительно подтверждены:
+- формирование отчётов Evidently;
+- расчёт fairness-метрик;
+- доступность метрик через Prometheus Exporter;
+- успешный сбор метрик Prometheus;
+- корректная работа alert rule.
+
+## Вывод
+
+В проекте реализован базовый цикл мониторинга ML-модели: оценка качества, имитация drift, анализ fairness, экспорт метрик и настройка оповещений Prometheus.
+
+Результаты позволяют продемонстрировать основные механизмы наблюдения за качеством модели и изменениями входных данных.
